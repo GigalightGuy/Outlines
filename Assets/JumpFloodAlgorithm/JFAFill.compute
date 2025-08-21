@@ -1,0 +1,43 @@
+#pragma kernel CSMain
+
+int   Step;
+uint2 Dimensions;
+
+Texture2D<float2>   Input;
+RWTexture2D<float2> Output;
+
+[numthreads(8,8,1)]
+void CSMain(uint3 id : SV_DispatchThreadID) {
+    if (id.x >= Dimensions.x || id.y >= Dimensions.y) {
+        return;
+    }
+
+    int l = Step;
+
+    int2 min = int2((int)id.x - l < 0 ? id.x : (int)id.x - l,
+                    (int)id.y - l < 0 ? id.y : (int)id.y - l);
+    int2 max = int2(id.x + l >= Dimensions.x ? id.x : id.x + l,
+                    id.y + l >= Dimensions.y ? id.y : id.y + l);
+    
+    float2 currentCoords = (float2)id.xy + float2(0.5f, 0.5f);
+
+    float2 closest = floor(Input[id.xy]) + float2(0.5f, 0.5f);
+    float2 initialDiff = currentCoords - closest;
+    float  minSqrDist = dot(initialDiff, initialDiff);
+
+    for (int j = min.y; j <= max.y; j += l) {
+        for (int i = min.x; i <= max.x; i += l) {
+            if (i == (int)id.x && j == (int)id.y) continue;
+
+            float2 coords = floor(Input[uint2(i, j)]) + float2(0.5f, 0.5f);
+            float2 diff = currentCoords - coords;
+            float sqrDist = dot(diff, diff);
+            if (sqrDist < minSqrDist) {
+                closest = coords;
+                minSqrDist = sqrDist;
+            }
+        }
+    }
+
+    Output[id.xy] = closest;
+}
